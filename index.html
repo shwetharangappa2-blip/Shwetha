@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Digital Verification System</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: #f4f7fb; color: #1e293b; }
+    header { background: #0f172a; color: #fff; padding: 1.5rem; text-align: center; }
+    header h1 { margin: 0; font-size: 1.6rem; }
+    header p { margin: 0.4rem 0 0; color: #94a3b8; font-size: 0.95rem; }
+    .container { max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .tab-btn {
+      flex: 1; padding: 0.8rem; border: none; border-radius: 8px;
+      background: #e2e8f0; color: #334155; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; color: #fff; }
+    .card {
+      background: #fff; padding: 1.5rem; border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.06); display: none;
+    }
+    .card.active { display: block; }
+    label { display: block; font-weight: 600; margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }
+    input, select {
+      width: 100%; padding: 0.7rem; border: 1px solid #cbd5e1;
+      border-radius: 6px; font-size: 1rem;
+    }
+    button.action-btn {
+      width: 100%; margin-top: 1.2rem; padding: 0.85rem; border: none;
+      border-radius: 6px; background: #16a34a; color: #fff;
+      font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    button.action-btn:hover { background: #15803d; }
+    .result-box {
+      margin-top: 1.2rem; padding: 1rem; border-radius: 8px;
+      display: none; font-size: 0.95rem; line-height: 1.5;
+    }
+    .success { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+    .error { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+    .hash-text { font-family: monospace; word-break: break-all; font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🛡️ Digital Verification System</h1>
+  <p>Issue and verify tamper-proof digital records & certificates</p>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('verify')">Verify Record</button>
+    <button class="tab-btn" onclick="switchTab('issue')">Issue New Record</button>
+  </div>
+
+  <!-- VERIFY SECTION -->
+  <div id="verify" class="card active">
+    <h2>Public Verification Portal</h2>
+    <p>Enter a Verification ID to check authenticity. (Try demo ID: <strong>DVS-2026-8841</strong>)</p>
+    <label for="verifyId">Verification ID</label>
+    <input type="text" id="verifyId" placeholder="e.g., DVS-2026-8841" />
+    <button class="action-btn" onclick="verifyRecord()">Verify Authenticity</button>
+    <div id="verifyResult" class="result-box"></div>
+  </div>
+
+  <!-- ISSUE SECTION -->
+  <div id="issue" class="card">
+    <h2>Issue Digital Record</h2>
+    <p>Generate a unique Verification ID and SHA-256 hash for a document.</p>
+    <label for="holderName">Holder Full Name</label>
+    <input type="text" id="holderName" placeholder="e.g., Shwetha R" />
+
+    <label for="docType">Document Type</label>
+    <select id="docType">
+      <option value="Academic Certificate">Academic Certificate</option>
+      Identity Credential (KYC)</option>
+      <option value="Employment Letter">Employment Letter</option>
+    </select>
+
+    <label for="issueDate">Issue Date</label>
+    <input type="date" id="issueDate" />
+
+    <button class="action-btn" onclick="issueRecord()">Generate Verification ID</button>
+    <div id="issueResult" class="result-box success"></div>
+  </div>
+</div>
+
+<script>
+  // Demo database stored in browser memory + localStorage
+  const defaultRecords = {
+    "DVS-2026-8841": {
+      name: "Shwetha R",
+      type: "Academic Certificate",
+      date: "2026-12-12",
+      hash: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+    }
+  };
+
+  function getRecords() {
+    const saved = JSON.parse(localStorage.getItem("dvs_records") || "{}");
+    return { ...defaultRecords, ...saved };
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll(".card").forEach(c => c.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.getElementById(tabId).classList.add("active");
+    event.target.classList.add("active");
+  }
+
+  async function generateHash(text) {
+    const data = new TextEncoder().encode(text);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function issueRecord() {
+    const name = document.getElementById("holderName").value.trim();
+    const type = document.getElementById("docType").value;
+    const date = document.getElementById("issueDate").value;
+    const resBox = document.getElementById("issueResult");
+
+    if (!name || !date) {
+      alert("Please enter both the holder name and issue date.");
+      return;
+    }
+
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    const id = `DVS-2026-${randomNum}`;
+    const hash = await generateHash(`${id}|${name}|${type}|${date}`);
+
+    const saved = JSON.parse(localStorage.getItem("dvs_records") || "{}");
+    saved[id] = { name, type, date, hash };
+    localStorage.setItem("dvs_records", JSON.stringify(saved));
+
+    resBox.style.display = "block";
+    resBox.innerHTML = `
+      <strong>✅ Record Issued Successfully!</strong><br>
+      <strong>Verification ID:</strong> ${id}<br>
+      <strong>SHA-256 Hash:</strong> <span class="hash-text">${hash}</span>
+    `;
+  }
+
+  function verifyRecord() {
+    const id = document.getElementById("verifyId").value.trim().toUpperCase();
+    const resBox = document.getElementById("verifyResult");
+    const records = getRecords();
+
+    resBox.style.display = "block";
+    if (records[id]) {
+      const rec = records[id];
+      resBox.className = "result-box success";
+      resBox.innerHTML = `
+        <strong>✅ Authentic Record Verified</strong><br>
+        <strong>Holder Name:</strong> ${rec.name}<br>
+        <strong>Document Type:</strong> ${rec.type}<br>
+        <strong>Issue Date:</strong> ${rec.date}<br>
+        <strong>SHA-256 Hash:</strong> <span class="hash-text">${rec.hash}</span>
+      `;
+    } else {
+      resBox.className = "result-box error";
+      resBox.innerHTML = `<strong>❌ Verification Failed:</strong> No valid record found for ID <em>${id || "empty"}</em>.`;
+    }
+  }
+</script>
+
+</body>
+</html>
